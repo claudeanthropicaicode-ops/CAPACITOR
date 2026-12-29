@@ -24,7 +24,6 @@ android {
     }
         signingConfigs {
         release {
-                signingConfig signingConfigs.release
             if (System.getenv("RELEASE_KEYSTORE_PATH") != null) {
                 storeFile file(System.getenv("RELEASE_KEYSTORE_PATH"))
                 storePassword System.getenv("RELEASE_STORE_PASSWORD")
@@ -60,6 +59,7 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
 
 
 
