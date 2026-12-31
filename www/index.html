@@ -2,133 +2,1116 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>اختبار إشعارات ومنبهات Capacitor</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>واتساب - محادثات فورية</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Font: Cairo -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            wa: {
+              bg: '#111b21',
+              deep: '#0b141a',
+              panel: '#202c33',
+              hover: '#2a3942',
+              outgoing: '#005c4b',
+              incoming: '#202c33',
+              accent: '#00a884',
+              accentDark: '#008069',
+              text: '#e9edef',
+              muted: '#8696a0',
+              border: '#222d34',
+              read: '#53bdeb',
+              danger: '#ef4444'
+            }
+          },
+          fontFamily: {
+            cairo: ['Cairo', 'system-ui', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+
   <style>
-    body { font-family: Arial, sans-serif; padding: 16px; background: #111827; color: #f9fafb; }
-    .card { background: #1f2937; padding: 14px; border-radius: 10px; margin-bottom: 12px; }
-    button, input { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: none; font-size: 15px; box-sizing: border-box; }
-    button { background: #2563eb; color: #fff; cursor: pointer; }
-    button.sec { background: #374151; }
-    pre { background: #030712; padding: 10px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; max-height: 220px; overflow: auto; }
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: 'Cairo', system-ui, sans-serif;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: #0b141a;
+      color: #e9edef;
+      overflow: hidden;
+    }
+
+    /* Safe area insets for Android / Capacitor */
+    .pt-safe {
+      padding-top: max(env(safe-area-inset-top), 0.75rem);
+    }
+    .pb-safe {
+      padding-bottom: max(env(safe-area-inset-bottom), 0.5rem);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 4px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(134, 150, 160, 0.25);
+      border-radius: 9999px;
+    }
+
+    /* Subtle WhatsApp dark wallpaper pattern */
+    .chat-wallpaper {
+      background-color: #0b141a;
+      background-image:
+        radial-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 0),
+        radial-gradient(rgba(0, 168, 132, 0.03) 1px, transparent 0);
+      background-size: 26px 26px;
+      background-position: 0 0, 13px 13px;
+    }
+
+    /* Message bubbles */
+    .bubble-out {
+      border-radius: 12px 2px 12px 12px;
+    }
+    .bubble-in {
+      border-radius: 2px 12px 12px 12px;
+    }
+
+    /* Smooth slide transitions */
+    .view-transition {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+
+    @keyframes toastIn {
+      from { transform: translate(-50%, -14px); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    .toast-anim {
+      animation: toastIn 0.22s ease forwards;
+    }
   </style>
 </head>
-<body>
-  <h2>لوحة اختبار Capacitor</h2>
+<body class="flex items-center justify-center bg-wa-deep">
 
-  <div class="card">
-    <h3>الإشعارات والمنبهات</h3>
-    <button onclick="requestNotifPerm()">1. طلب إذن الإشعارات</button>
-    <button onclick="sendInstantNotif()">2. إرسال إشعار فوري</button>
-    <input id="alarmSeconds" type="number" value="10" min="1" placeholder="عدد الثواني للمنبه" />
-    <button onclick="scheduleAlarm()">3. جدولة منبه بعد ثوانٍ</button>
+  <!-- Main Responsive App Shell -->
+  <div id="app" class="relative w-full h-full max-w-md bg-wa-bg overflow-hidden shadow-2xl flex flex-col">
+
+    <!-- Toast Notification Banner (No alert/confirm used) -->
+    <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[100] bg-wa-panel border border-wa-accent/40 text-wa-text px-4 py-2 rounded-full shadow-xl text-xs sm:text-sm flex items-center gap-2 max-w-[92vw] toast-anim">
+      <i id="toast-icon" class="fa-solid fa-circle-info text-wa-accent shrink-0"></i>
+      <span id="toast-text" class="truncate">إشعار</span>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- SCREEN 0: LOADING / CONFIG CHECK                       -->
+    <!-- ====================================================== -->
+    <div id="loading-view" class="absolute inset-0 z-50 bg-wa-bg flex flex-col items-center justify-center gap-4 px-6 text-center">
+      <div class="w-16 h-16 rounded-2xl bg-wa-accent/15 border border-wa-accent/30 flex items-center justify-center text-wa-accent text-3xl">
+        <i class="fa-brands fa-whatsapp"></i>
+      </div>
+      <div class="space-y-1">
+        <h2 class="text-lg font-bold text-wa-text">جارٍ الاتصال بالخادم...</h2>
+        <p class="text-xs text-wa-muted">يتم التحقق من الجلسة وقاعدة البيانات</p>
+      </div>
+      <div class="w-7 h-7 border-2 border-wa-accent/30 border-t-wa-accent rounded-full animate-spin mt-1"></div>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- SCREEN 1: AUTHENTICATION / ONBOARDING                  -->
+    <!-- ====================================================== -->
+    <div id="auth-view" class="hidden absolute inset-0 z-40 bg-wa-bg flex flex-col overflow-y-auto">
+      <div class="pt-safe px-6 pb-8 flex-1 flex flex-col justify-center max-w-sm mx-auto w-full">
+
+        <!-- Logo & Title -->
+        <div class="text-center mb-7">
+          <div class="w-16 h-16 mx-auto mb-3 rounded-2xl bg-wa-accent/15 border border-wa-accent/30 flex items-center justify-center text-wa-accent text-3xl shadow-lg">
+            <i class="fa-brands fa-whatsapp"></i>
+          </div>
+          <h1 class="text-2xl font-bold text-wa-text">محادثات فورية</h1>
+          <p class="text-xs text-wa-muted mt-1">تواصل مباشرة مع أي مستخدم مسجّل عبر الإنترنت</p>
+        </div>
+
+        <!-- Tabs: Login / Register -->
+        <div class="grid grid-cols-2 bg-wa-panel p-1 rounded-xl mb-5 border border-wa-border">
+          <button id="tab-login" type="button" class="py-2 rounded-lg text-sm font-semibold bg-wa-accent text-wa-bg transition">
+            تسجيل الدخول
+          </button>
+          <button id="tab-register" type="button" class="py-2 rounded-lg text-sm font-semibold text-wa-muted hover:text-wa-text transition">
+            إنشاء حساب
+          </button>
+        </div>
+
+        <!-- Auth Form -->
+        <form id="auth-form" class="space-y-3.5" novalidate>
+          <!-- Display Name (Register only) -->
+          <div id="field-name" class="hidden">
+            <label class="block text-xs text-wa-muted mb-1.5">الاسم الكامل</label>
+            <div class="flex items-center bg-wa-panel border border-wa-border rounded-xl px-3 focus-within:border-wa-accent transition">
+              <i class="fa-regular fa-user text-wa-muted text-sm ml-2"></i>
+              <input id="auth-name" type="text" placeholder="مثال: أحمد محمد" class="w-full bg-transparent py-3 text-sm text-wa-text placeholder-wa-muted/70 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Phone (Optional - Register only) -->
+          <div id="field-phone" class="hidden">
+            <label class="block text-xs text-wa-muted mb-1.5">رقم الهاتف (اختياري للاتصال السريع)</label>
+            <div class="flex items-center bg-wa-panel border border-wa-border rounded-xl px-3 focus-within:border-wa-accent transition">
+              <i class="fa-solid fa-phone text-wa-muted text-sm ml-2"></i>
+              <input id="auth-phone" type="tel" dir="ltr" placeholder="+963900000000" class="w-full bg-transparent py-3 text-sm text-wa-text placeholder-wa-muted/70 focus:outline-none text-right" />
+            </div>
+          </div>
+
+          <!-- Email -->
+          <div>
+            <label class="block text-xs text-wa-muted mb-1.5">البريد الإلكتروني</label>
+            <div class="flex items-center bg-wa-panel border border-wa-border rounded-xl px-3 focus-within:border-wa-accent transition">
+              <i class="fa-regular fa-envelope text-wa-muted text-sm ml-2"></i>
+              <input id="auth-email" type="email" dir="ltr" placeholder="name@example.com" required class="w-full bg-transparent py-3 text-sm text-wa-text placeholder-wa-muted/70 focus:outline-none text-right" />
+            </div>
+          </div>
+
+          <!-- Password -->
+          <div>
+            <label class="block text-xs text-wa-muted mb-1.5">كلمة المرور</label>
+            <div class="flex items-center bg-wa-panel border border-wa-border rounded-xl px-3 focus-within:border-wa-accent transition">
+              <i class="fa-solid fa-lock text-wa-muted text-sm ml-2"></i>
+              <input id="auth-password" type="password" dir="ltr" placeholder="••••••••" required class="w-full bg-transparent py-3 text-sm text-wa-text placeholder-wa-muted/70 focus:outline-none text-right" />
+            </div>
+          </div>
+
+          <!-- Error Alert Box -->
+          <div id="auth-error" class="hidden bg-red-500/10 border border-red-500/30 text-red-300 text-xs rounded-xl px-3 py-2.5 leading-relaxed"></div>
+
+          <!-- Submit Button -->
+          <button id="auth-submit-btn" type="submit" class="w-full bg-wa-accent hover:bg-wa-accentDark active:scale-[0.99] text-wa-bg font-bold py-3 rounded-xl text-sm shadow-lg shadow-wa-accent/20 transition flex items-center justify-center gap-2 mt-2">
+            <span id="auth-submit-text">دخول</span>
+            <span id="auth-spinner" class="hidden w-4 h-4 border-2 border-wa-bg/40 border-t-wa-bg rounded-full animate-spin"></span>
+          </button>
+        </form>
+
+        <!-- Config Status Notice -->
+        <p id="firebase-config-warning" class="hidden mt-5 text-[11px] leading-relaxed text-amber-300/90 bg-amber-500/10 border border-amber-500/25 rounded-xl p-3 text-center">
+          يرجى وضع إعدادات مشروع <strong>Firebase</strong> الخاصة بك داخل متغير <code>DEFAULT_FIREBASE_CONFIG</code> في الكود لتفعيل الاتصال الحقيقي بالخادم.
+        </p>
+      </div>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- SCREEN 2: MAIN CHATS LIST                              -->
+    <!-- ====================================================== -->
+    <div id="chat-list-view" class="hidden absolute inset-0 z-10 flex flex-col bg-wa-bg view-transition">
+
+      <!-- Header -->
+      <header class="bg-wa-panel pt-safe px-4 pb-3 flex items-center justify-between border-b border-wa-border shrink-0">
+        <div class="min-w-0">
+          <h1 class="text-xl font-bold text-wa-text leading-tight">واتساب</h1>
+          <p id="current-user-subtitle" class="text-[11px] text-wa-accent truncate mt-0.5"></p>
+        </div>
+        <div class="flex items-center gap-1 text-wa-muted">
+          <button id="btn-toggle-search" type="button" title="بحث" class="w-10 h-10 rounded-full hover:bg-wa-hover hover:text-wa-text flex items-center justify-center transition">
+            <i class="fa-solid fa-magnifying-glass text-base"></i>
+          </button>
+          <button id="btn-profile-info" type="button" title="معلومات حسابي" class="w-10 h-10 rounded-full hover:bg-wa-hover hover:text-wa-text flex items-center justify-center transition">
+            <i class="fa-regular fa-circle-user text-lg"></i>
+          </button>
+          <button id="btn-logout" type="button" title="تسجيل الخروج" class="w-10 h-10 rounded-full hover:bg-red-500/15 hover:text-red-400 flex items-center justify-center transition">
+            <i class="fa-solid fa-right-from-bracket text-base"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Collapsible Search Bar -->
+      <div id="search-bar-container" class="hidden px-3 py-2 bg-wa-bg border-b border-wa-border shrink-0">
+        <div class="flex items-center bg-wa-panel rounded-xl px-3 py-2 gap-2.5">
+          <i class="fa-solid fa-magnifying-glass text-wa-muted text-sm"></i>
+          <input id="chat-search-input" type="text" placeholder="ابحث بالاسم أو البريد أو الرسالة..." class="w-full bg-transparent text-sm text-wa-text placeholder-wa-muted focus:outline-none" />
+          <button id="btn-clear-search" type="button" class="hidden text-wa-muted hover:text-wa-text text-xs p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Chats Container -->
+      <div id="chats-container" class="flex-1 overflow-y-auto divide-y divide-wa-border/40 pb-24">
+        <!-- Real-time Firestore chats render here -->
+      </div>
+
+      <!-- Floating Action Button (New Real Chat) -->
+      <button id="btn-fab-new-chat" type="button" aria-label="محادثة جديدة" class="absolute bottom-5 left-5 w-14 h-14 rounded-2xl bg-wa-accent hover:bg-wa-accentDark active:scale-95 text-wa-bg shadow-lg shadow-wa-accent/30 flex items-center justify-center text-xl transition z-20">
+        <i class="fa-solid fa-comment-medical"></i>
+      </button>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- SCREEN 3: ACTIVE CONVERSATION VIEW                     -->
+    <!-- ====================================================== -->
+    <div id="conversation-view" class="absolute inset-0 z-20 flex flex-col bg-wa-bg translate-x-full view-transition">
+
+      <!-- Conversation Header -->
+      <header class="bg-wa-panel pt-safe px-2 pb-2.5 flex items-center justify-between border-b border-wa-border shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="btn-back" type="button" class="w-10 h-10 rounded-full hover:bg-wa-hover text-wa-text flex items-center justify-center active:scale-95 transition shrink-0">
+            <i class="fa-solid fa-arrow-right text-lg"></i>
+          </button>
+          <div id="conv-avatar" class="w-10 h-10 rounded-full bg-wa-accent text-wa-bg flex items-center justify-center font-bold text-sm shrink-0">
+            ?
+          </div>
+          <div class="min-w-0 mr-1">
+            <h2 id="conv-name" class="font-semibold text-wa-text text-sm sm:text-base truncate leading-tight">اسم المستخدم</h2>
+            <p id="conv-subtitle" class="text-[11px] text-wa-muted truncate leading-tight mt-0.5"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-call-peer" type="button" title="اتصال هاتفي" class="w-10 h-10 rounded-full hover:bg-wa-hover text-wa-text flex items-center justify-center active:scale-95 transition">
+            <i class="fa-solid fa-phone text-sm"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Messages List -->
+      <div id="messages-container" class="flex-1 overflow-y-auto chat-wallpaper px-3 py-4 flex flex-col gap-2">
+        <!-- Real-time Firestore messages render here -->
+      </div>
+
+      <!-- Bottom Input Bar -->
+      <footer class="bg-wa-bg pb-safe px-2 pt-2 flex items-end gap-2 shrink-0 border-t border-wa-border/30">
+        <div class="flex-1 bg-wa-panel rounded-3xl flex items-center px-3 py-1.5 gap-2 border border-wa-border/60 focus-within:border-wa-accent/50 transition">
+          <input id="message-input" type="text" placeholder="اكتب رسالة..." class="w-full bg-transparent text-wa-text placeholder-wa-muted text-sm py-1.5 px-1 focus:outline-none" />
+        </div>
+        <button id="btn-send" type="button" aria-label="إرسال" class="w-11 h-11 rounded-full bg-wa-accent hover:bg-wa-accentDark active:scale-95 text-wa-bg flex items-center justify-center shrink-0 transition shadow-md disabled:opacity-50">
+          <i class="fa-solid fa-paper-plane text-base"></i>
+        </button>
+      </footer>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- MODAL: NEW CHAT (SEARCH BY EMAIL OR PICK REAL USER)    -->
+    <!-- ====================================================== -->
+    <div id="new-chat-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="bg-wa-panel w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 border border-wa-border shadow-2xl max-h-[85vh] flex flex-col">
+        <div class="flex items-center justify-between mb-4 shrink-0">
+          <h3 class="text-base font-bold text-wa-text">بدء محادثة جديدة</h3>
+          <button id="btn-close-new-chat" type="button" class="w-8 h-8 rounded-full hover:bg-wa-hover text-wa-muted hover:text-wa-text flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <!-- Enter exact email -->
+        <form id="start-chat-email-form" class="flex gap-2 mb-4 shrink-0">
+          <input id="peer-email-input" type="email" dir="ltr" placeholder="أدخل البريد الإلكتروني للمستخدم" required class="flex-1 bg-wa-bg border border-wa-border rounded-xl px-3 py-2.5 text-sm text-wa-text placeholder-wa-muted focus:outline-none focus:border-wa-accent text-right" />
+          <button id="btn-find-user" type="submit" class="bg-wa-accent hover:bg-wa-accentDark text-wa-bg font-bold px-4 py-2.5 rounded-xl text-sm shrink-0 active:scale-95 transition">
+            بدء
+          </button>
+        </form>
+
+        <div class="text-xs text-wa-muted mb-2 flex items-center justify-between shrink-0">
+          <span>المستخدمون المسجّلون</span>
+          <button id="btn-refresh-users" type="button" class="text-wa-accent hover:underline flex items-center gap-1">
+            <i class="fa-solid fa-rotate-right text-[10px]"></i>
+            تحديث
+          </button>
+        </div>
+
+        <!-- Real registered users fetched from Firestore -->
+        <div id="registered-users-list" class="flex-1 overflow-y-auto divide-y divide-wa-border/40 -mx-2 px-2">
+          <div class="py-8 text-center text-xs text-wa-muted">جارٍ تحميل المستخدمين...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ====================================================== -->
+    <!-- MODAL: PROFILE INFO                                    -->
+    <!-- ====================================================== -->
+    <div id="profile-modal" class="hidden fixed inset-0 bg-black/75 z-50 flex items-center justify-center p-4">
+      <div class="bg-wa-panel w-full max-w-sm rounded-2xl p-5 border border-wa-border shadow-2xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-wa-text">معلومات حسابي</h3>
+          <button id="btn-close-profile" type="button" class="w-8 h-8 rounded-full hover:bg-wa-hover text-wa-muted hover:text-wa-text flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <div class="flex items-center gap-3 bg-wa-bg p-3 rounded-xl border border-wa-border">
+          <div id="profile-avatar" class="w-12 h-12 rounded-full bg-wa-accent text-wa-bg font-bold text-lg flex items-center justify-center shrink-0"></div>
+          <div class="min-w-0">
+            <p id="profile-name" class="font-bold text-sm text-wa-text truncate"></p>
+            <p id="profile-email" class="text-xs text-wa-muted truncate" dir="ltr"></p>
+          </div>
+        </div>
+        <div class="text-[11px] text-wa-muted bg-wa-bg/70 p-3 rounded-xl border border-wa-border/60 break-all">
+          <span class="block text-wa-text/80 mb-1">معرّف المستخدم (UID):</span>
+          <code id="profile-uid" dir="ltr" class="text-wa-accent"></code>
+        </div>
+        <button id="btn-modal-logout" type="button" class="w-full bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 font-semibold py-2.5 rounded-xl text-sm transition">
+          تسجيل الخروج
+        </button>
+      </div>
+    </div>
+
   </div>
 
-  <div class="card">
-    <h3>جهات الاتصال والمكالمات</h3>
-    <button class="sec" onclick="loadContacts()">4. جلب جهات الاتصال</button>
-    <input id="phoneInput" type="tel" value="+963900000000" placeholder="أدخل رقم الهاتف" />
-    <button class="sec" onclick="openDialer()">5. فتح شاشة الاتصال بالرقم</button>
-  </div>
-
-  <div class="card">
-    <h3>سجل النتائج</h3>
-    <pre id="log">جاهز للاختبار...</pre>
-  </div>
-
+  <!-- ====================================================== -->
+  <!-- FIREBASE + APPLICATION LOGIC (ES MODULE)               -->
+  <!-- ====================================================== -->
   <script type="module">
-    const logEl = document.getElementById("log");
-    const log = (msg) => {
-      logEl.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + logEl.textContent;
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      onAuthStateChanged,
+      createUserWithEmailAndPassword,
+      signInWithEmailAndPassword,
+      updateProfile,
+      signOut
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      addDoc,
+      updateDoc,
+      getDocs,
+      onSnapshot,
+      collection,
+      query,
+      where,
+      orderBy,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // ======================================================
+    // 1. FIREBASE CONFIGURATION
+    // ضع إعدادات مشروع Firebase الخاصة بك هنا للاتصال الحقيقي
+    // ======================================================
+    const DEFAULT_FIREBASE_CONFIG = {
+      apiKey: "YOUR_API_KEY",
+      authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+      projectId: "YOUR_PROJECT_ID",
+      storageBucket: "YOUR_PROJECT_ID.firebasestorage.app",
+      messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
+      appId: "YOUR_APP_ID"
     };
 
-    const getCapacitor = () => window.Capacitor;
-    const getLocalNotifications = () => getCapacitor()?.Plugins?.LocalNotifications;
-    const getContacts = () => getCapacitor()?.Plugins?.Contacts;
+    const firebaseConfig = (typeof __firebase_config !== "undefined")
+      ? JSON.parse(__firebase_config)
+      : DEFAULT_FIREBASE_CONFIG;
 
-    if (getLocalNotifications()) {
-      getLocalNotifications().addListener("localNotificationReceived", (n) => {
-        log("تم استلام إشعار: " + JSON.stringify(n));
-      });
-      getLocalNotifications().addListener("localNotificationActionPerformed", (act) => {
-        log("تم الضغط على الإشعار: " + JSON.stringify(act));
+    const isConfigReady = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("YOUR_");
+
+    // Initialize Firebase safely
+    let app = null;
+    let auth = null;
+    let db = null;
+    try {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    } catch (err) {
+      console.error("Firebase init error:", err);
+    }
+
+    // ======================================================
+    // 2. APPLICATION STATE
+    // ======================================================
+    let authMode = "login"; // 'login' | 'register'
+    let currentUser = null;
+    let currentUserProfile = null;
+    let allChats = [];
+    let activeChatId = null;
+    let activePeer = null;
+    let unsubscribeChats = null;
+    let unsubscribeMessages = null;
+    const chatLastNotifiedAt = new Map();
+    let initialChatsLoaded = false;
+
+    // DOM References
+    const $ = (id) => document.getElementById(id);
+    const loadingView = $("loading-view");
+    const authView = $("auth-view");
+    const chatListView = $("chat-list-view");
+    const conversationView = $("conversation-view");
+
+    // Toast Helper (replaces alert/confirm)
+    let toastTimer = null;
+    function showToast(message, isError = false) {
+      const toast = $("toast");
+      const icon = $("toast-icon");
+      $("toast-text").textContent = message;
+      icon.className = isError
+        ? "fa-solid fa-circle-exclamation text-red-400 shrink-0"
+        : "fa-solid fa-circle-check text-wa-accent shrink-0";
+      toast.classList.remove("hidden");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function formatTime(timestamp) {
+      if (!timestamp) return "";
+      const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
+      if (isNaN(date.getTime())) return "";
+      let hours = date.getHours();
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+      const period = hours >= 12 ? "م" : "ص";
+      hours = hours % 12 || 12;
+      return `${hours}:${minutes} ${period}`;
+    }
+
+    function getAvatarColor(seed = "") {
+      const colors = ["#00a884", "#3b82f6", "#8b5cf6", "#f59e0b", "#ec4899", "#10b981", "#06b6d4"];
+      let hash = 0;
+      for (let i = 0; i < seed.length; i++) {
+        hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      return colors[Math.abs(hash) % colors.length];
+    }
+
+    // ======================================================
+    // 3. CAPACITOR LOCAL NOTIFICATIONS INTEGRATION
+    // ======================================================
+    async function notifyIncomingMessage(title, body) {
+      try {
+        const LN = window.Capacitor?.Plugins?.LocalNotifications;
+        if (!LN) return;
+        const perm = await LN.checkPermissions();
+        if (perm.display !== "granted") {
+          const req = await LN.requestPermissions();
+          if (req.display !== "granted") return;
+        }
+        await LN.schedule({
+          notifications: [{
+            id: Math.floor(Math.random() * 100000),
+            title,
+            body,
+            schedule: { at: new Date(Date.now() + 200) }
+          }]
+        });
+      } catch (err) {
+        console.warn("LocalNotification skipped:", err);
+      }
+    }
+
+    // ======================================================
+    // 4. AUTHENTICATION & ONBOARDING
+    // ======================================================
+    function setAuthMode(mode) {
+      authMode = mode;
+      const isReg = mode === "register";
+      $("field-name").classList.toggle("hidden", !isReg);
+      $("field-phone").classList.toggle("hidden", !isReg);
+      $("auth-submit-text").textContent = isReg ? "إنشاء الحساب" : "دخول";
+      $("auth-error").classList.add("hidden");
+
+      $("tab-login").className = !isReg
+        ? "py-2 rounded-lg text-sm font-semibold bg-wa-accent text-wa-bg transition"
+        : "py-2 rounded-lg text-sm font-semibold text-wa-muted hover:text-wa-text transition";
+      $("tab-register").className = isReg
+        ? "py-2 rounded-lg text-sm font-semibold bg-wa-accent text-wa-bg transition"
+        : "py-2 rounded-lg text-sm font-semibold text-wa-muted hover:text-wa-text transition";
+    }
+
+    function showAuthError(msg) {
+      const box = $("auth-error");
+      box.textContent = msg;
+      box.classList.remove("hidden");
+    }
+
+    function translateAuthError(code) {
+      switch (code) {
+        case "auth/invalid-email":
+          return "صيغة البريد الإلكتروني غير صحيحة.";
+        case "auth/user-not-found":
+        case "auth/invalid-credential":
+          return "البريد الإلكتروني أو كلمة المرور غير صحيحة.";
+        case "auth/wrong-password":
+          return "كلمة المرور غير صحيحة.";
+        case "auth/email-already-in-use":
+          return "هذا البريد الإلكتروني مسجّل بالفعل.";
+        case "auth/weak-password":
+          return "كلمة المرور يجب أن تتكون من 6 أحرف على الأقل.";
+        case "auth/network-request-failed":
+          return "تعذر الاتصال بالإنترنت. تحقق من الشبكة.";
+        default:
+          return "حدث خطأ أثناء المصادقة. تأكد من إعدادات Firebase.";
+      }
+    }
+
+    $("tab-login").addEventListener("click", () => setAuthMode("login"));
+    $("tab-register").addEventListener("click", () => setAuthMode("register"));
+
+    $("auth-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!auth || !db) {
+        return showAuthError("Firebase غير مهيأ بعد.");
+      }
+
+      const email = $("auth-email").value.trim().toLowerCase();
+      const password = $("auth-password").value;
+      const displayName = $("auth-name").value.trim();
+      const phone = $("auth-phone").value.trim();
+
+      $("auth-error").classList.add("hidden");
+
+      if (!email || !password) {
+        return showAuthError("يرجى إدخال البريد الإلكتروني وكلمة المرور.");
+      }
+      if (authMode === "register" && !displayName) {
+        return showAuthError("يرجى إدخال الاسم الكامل.");
+      }
+
+      const submitBtn = $("auth-submit-btn");
+      submitBtn.disabled = true;
+      $("auth-spinner").classList.remove("hidden");
+
+      try {
+        if (authMode === "register") {
+          const cred = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(cred.user, { displayName });
+          await setDoc(doc(db, "users", cred.user.uid), {
+            uid: cred.user.uid,
+            displayName,
+            email,
+            phone: phone || "",
+            createdAt: serverTimestamp(),
+            lastSeen: serverTimestamp()
+          });
+          showToast("تم إنشاء حسابك بنجاح!");
+        } else {
+          const cred = await signInWithEmailAndPassword(auth, email, password);
+          await setDoc(doc(db, "users", cred.user.uid), {
+            uid: cred.user.uid,
+            email: cred.user.email || email,
+            displayName: cred.user.displayName || email.split("@")[0],
+            lastSeen: serverTimestamp()
+          }, { merge: true });
+          showToast("تم تسجيل الدخول بنجاح.");
+        }
+      } catch (err) {
+        showAuthError(translateAuthError(err.code));
+      } finally {
+        submitBtn.disabled = false;
+        $("auth-spinner").classList.add("hidden");
+      }
+    });
+
+    async function handleLogout() {
+      try {
+        if (unsubscribeChats) { unsubscribeChats(); unsubscribeChats = null; }
+        if (unsubscribeMessages) { unsubscribeMessages(); unsubscribeMessages = null; }
+        activeChatId = null;
+        activePeer = null;
+        allChats = [];
+        initialChatsLoaded = false;
+        chatLastNotifiedAt.clear();
+        conversationView.classList.add("translate-x-full");
+        $("profile-modal").classList.add("hidden");
+        await signOut(auth);
+        showToast("تم تسجيل الخروج.");
+      } catch (err) {
+        showToast("تعذر تسجيل الخروج.", true);
+      }
+    }
+
+    $("btn-logout").addEventListener("click", handleLogout);
+    $("btn-modal-logout").addEventListener("click", handleLogout);
+
+    // ======================================================
+    // 5. REAL-TIME CHATS LIST
+    // ======================================================
+    function subscribeToChats(uid) {
+      if (unsubscribeChats) unsubscribeChats();
+
+      const chatsRef = collection(db, "chats");
+      const q = query(
+        chatsRef,
+        where("participants", "array-contains", uid),
+        orderBy("updatedAt", "desc")
+      );
+
+      unsubscribeChats = onSnapshot(q, (snapshot) => {
+        const nextChats = [];
+        snapshot.forEach((docSnap) => {
+          const data = docSnap.data();
+          nextChats.push({ id: docSnap.id, ...data });
+
+          // Notify on new incoming message when not actively viewing that chat
+          const updatedMillis = data.updatedAt?.toMillis?.() || 0;
+          const prevMillis = chatLastNotifiedAt.get(docSnap.id) || 0;
+          if (
+            initialChatsLoaded &&
+            updatedMillis > prevMillis &&
+            data.lastSenderId &&
+            data.lastSenderId !== uid &&
+            (activeChatId !== docSnap.id || document.hidden)
+          ) {
+            const peerInfo = getPeerInfo(data);
+            notifyIncomingMessage(peerInfo.displayName, data.lastMessage || "رسالة جديدة");
+          }
+          if (updatedMillis > prevMillis) {
+            chatLastNotifiedAt.set(docSnap.id, updatedMillis);
+          }
+        });
+
+        initialChatsLoaded = true;
+        allChats = nextChats;
+        renderChatList();
+      }, (err) => {
+        console.error("Chats listener error:", err);
+        showToast("تعذر تحميل المحادثات. تحقق من صلاحيات Firestore.", true);
       });
     }
 
-    window.requestNotifPerm = async () => {
-      try {
-        const LN = getLocalNotifications();
-        if (!LN) return log("إضافة LocalNotifications غير متاحة في هذه البيئة.");
-        const res = await LN.requestPermissions();
-        log("حالة إذن الإشعارات: " + JSON.stringify(res));
-      } catch (e) {
-        log("خطأ في طلب إذن الإشعارات: " + e.message);
-      }
-    };
+    function getPeerInfo(chat) {
+      const peerUid = (chat.participants || []).find((p) => p !== currentUser?.uid);
+      const info = chat.participantDetails?.[peerUid];
+      return {
+        uid: peerUid || "",
+        displayName: info?.displayName || info?.email || "مستخدم",
+        email: info?.email || "",
+        phone: info?.phone || ""
+      };
+    }
 
-    window.sendInstantNotif = async () => {
-      try {
-        const LN = getLocalNotifications();
-        if (!LN) return log("إضافة LocalNotifications غير متاحة.");
-        await LN.schedule({
-          notifications: [{
-            id: Math.floor(Math.random() * 100000),
-            title: "إشعار فوري من Capacitor",
-            body: "تم إرسال الإشعار بنجاح أثناء الاختبار.",
-            schedule: { at: new Date(Date.now() + 1000) }
-          }]
+    function renderChatList() {
+      const container = $("chats-container");
+      const searchVal = $("chat-search-input").value.trim().toLowerCase();
+      $("btn-clear-search").classList.toggle("hidden", !searchVal);
+
+      const filtered = allChats.filter((chat) => {
+        if (!searchVal) return true;
+        const peer = getPeerInfo(chat);
+        return (
+          peer.displayName.toLowerCase().includes(searchVal) ||
+          peer.email.toLowerCase().includes(searchVal) ||
+          (chat.lastMessage || "").toLowerCase().includes(searchVal)
+        );
+      });
+
+      if (allChats.length === 0) {
+        container.innerHTML = `
+          <div class="h-full min-h-[320px] flex flex-col items-center justify-center px-8 text-center">
+            <div class="w-16 h-16 rounded-full bg-wa-panel flex items-center justify-center text-wa-accent text-2xl mb-4 border border-wa-border">
+              <i class="fa-regular fa-comments"></i>
+            </div>
+            <p class="text-sm font-semibold text-wa-text leading-relaxed">لا توجد محادثات بعد، اضغط على زر المحادثة الجديدة للبدء</p>
+            <p class="text-xs text-wa-muted mt-2">يمكنك البحث عن أي مستخدم مسجّل عبر بريده الإلكتروني</p>
+          </div>
+        `;
+        return;
+      }
+
+      if (filtered.length === 0) {
+        container.innerHTML = `
+          <div class="py-16 text-center text-xs text-wa-muted">
+            لا توجد نتائج مطابقة للبحث.
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = filtered.map((chat) => {
+        const peer = getPeerInfo(chat);
+        const color = getAvatarColor(peer.uid || peer.email);
+        const initial = (peer.displayName || "؟").trim().charAt(0).toUpperCase();
+        const isOutgoing = chat.lastSenderId === currentUser?.uid;
+        const preview = chat.lastMessage ? escapeHtml(chat.lastMessage) : "ابدأ المحادثة الآن";
+        const timeText = formatTime(chat.updatedAt);
+
+        return `
+          <button type="button" data-chat-id="${escapeHtml(chat.id)}" class="chat-row w-full text-right flex items-center gap-3 px-4 py-3 hover:bg-wa-hover/60 active:bg-wa-hover transition">
+            <div class="w-12 h-12 rounded-full flex items-center justify-center text-white font-bold text-lg shrink-0" style="background-color: ${color}">
+              ${escapeHtml(initial)}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="font-semibold text-wa-text text-sm truncate">${escapeHtml(peer.displayName)}</h3>
+                <span class="text-[11px] text-wa-muted shrink-0">${escapeHtml(timeText)}</span>
+              </div>
+              <div class="flex items-center gap-1 mt-1 text-xs text-wa-muted">
+                ${isOutgoing ? '<i class="fa-solid fa-check-double text-wa-read text-[10px] shrink-0"></i>' : ''}
+                <span class="truncate">${preview}</span>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join("");
+
+      container.querySelectorAll(".chat-row").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const chat = allChats.find((c) => c.id === btn.dataset.chatId);
+          if (chat) openChat(chat);
         });
-        log("تم جدولة إشعار فوري خلال ثانية واحدة.");
-      } catch (e) {
-        log("خطأ في إرسال الإشعار: " + e.message);
-      }
-    };
+      });
+    }
 
-    window.scheduleAlarm = async () => {
+    // Search Controls
+    $("btn-toggle-search").addEventListener("click", () => {
+      const bar = $("search-bar-container");
+      bar.classList.toggle("hidden");
+      if (!bar.classList.contains("hidden")) $("chat-search-input").focus();
+    });
+    $("chat-search-input").addEventListener("input", renderChatList);
+    $("btn-clear-search").addEventListener("click", () => {
+      $("chat-search-input").value = "";
+      renderChatList();
+    });
+
+    // Profile Modal
+    $("btn-profile-info").addEventListener("click", () => {
+      const name = currentUserProfile?.displayName || currentUser?.displayName || "مستخدم";
+      $("profile-avatar").textContent = name.charAt(0).toUpperCase();
+      $("profile-name").textContent = name;
+      $("profile-email").textContent = currentUser?.email || "";
+      $("profile-uid").textContent = currentUser?.uid || "";
+      $("profile-modal").classList.remove("hidden");
+    });
+    $("btn-close-profile").addEventListener("click", () => $("profile-modal").classList.add("hidden"));
+
+    // ======================================================
+    // 6. START A NEW REAL CHAT (FROM FIRESTORE USERS)
+    // ======================================================
+    function buildChatId(uid1, uid2) {
+      return [uid1, uid2].sort().join("_");
+    }
+
+    async function loadRegisteredUsers() {
+      const listEl = $("registered-users-list");
+      listEl.innerHTML = `<div class="py-8 text-center text-xs text-wa-muted">جارٍ تحميل المستخدمين...</div>`;
+
       try {
-        const LN = getLocalNotifications();
-        if (!LN) return log("إضافة LocalNotifications غير متاحة.");
-        const secs = Math.max(1, Number(document.getElementById("alarmSeconds").value || 10));
-        const target = new Date(Date.now() + secs * 1000);
-        await LN.schedule({
-          notifications: [{
-            id: Math.floor(Math.random() * 100000),
-            title: "منبه Capacitor",
-            body: `حان وقت المنبه المجدول بعد ${secs} ثانية.`,
-            schedule: { at: target, allowWhileIdle: true }
-          }]
+        const snap = await getDocs(collection(db, "users"));
+        const users = [];
+        snap.forEach((docSnap) => {
+          const u = docSnap.data();
+          if (u.uid && u.uid !== currentUser.uid) {
+            users.push(u);
+          }
         });
-        log(`تم ضبط منبه للساعة ${target.toLocaleTimeString()}`);
-      } catch (e) {
-        log("خطأ في جدولة المنبه: " + e.message);
-      }
-    };
 
-    window.loadContacts = async () => {
+        if (users.length === 0) {
+          listEl.innerHTML = `<div class="py-8 text-center text-xs text-wa-muted">لا يوجد مستخدمون آخرون مسجّلون بعد.</div>`;
+          return;
+        }
+
+        listEl.innerHTML = users.map((u) => {
+          const color = getAvatarColor(u.uid || u.email);
+          const initial = (u.displayName || u.email || "؟").charAt(0).toUpperCase();
+          return `
+            <button type="button" data-uid="${escapeHtml(u.uid)}" class="user-pick-row w-full text-right flex items-center gap-3 py-3 px-2 hover:bg-wa-hover/70 rounded-xl transition">
+              <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-sm shrink-0" style="background-color: ${color}">
+                ${escapeHtml(initial)}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-semibold text-wa-text truncate">${escapeHtml(u.displayName || "مستخدم")}</p>
+                <p class="text-xs text-wa-muted truncate" dir="ltr">${escapeHtml(u.email || "")}</p>
+              </div>
+              <i class="fa-solid fa-chevron-left text-xs text-wa-muted"></i>
+            </button>
+          `;
+        }).join("");
+
+        listEl.querySelectorAll(".user-pick-row").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const peer = users.find((u) => u.uid === btn.dataset.uid);
+            if (peer) createOrOpenChatWithPeer(peer);
+          });
+        });
+      } catch (err) {
+        console.error("Load users error:", err);
+        listEl.innerHTML = `<div class="py-8 text-center text-xs text-red-300">تعذر جلب قائمة المستخدمين.</div>`;
+      }
+    }
+
+    async function createOrOpenChatWithPeer(peer) {
       try {
-        const Contacts = getContacts();
-        if (!Contacts) return log("إضافة Contacts غير متاحة.");
-        const perm = await Contacts.requestPermissions();
-        if (perm.contacts !== "granted") return log("لم يتم منح إذن جهات الاتصال.");
-        const result = await Contacts.getContacts({
-          projection: { name: true, phones: true }
-        });
-        const list = (result.contacts || []).slice(0, 10).map((c) => ({
-          name: c.name?.display || "بدون اسم",
-          phone: c.phones?.[0]?.number || "بدون رقم"
-        }));
-        log("أول جهات الاتصال: " + JSON.stringify(list, null, 2));
-      } catch (e) {
-        log("خطأ في جلب جهات الاتصال: " + e.message);
-      }
-    };
+        const chatId = buildChatId(currentUser.uid, peer.uid);
+        const chatRef = doc(db, "chats", chatId);
+        const snap = await getDoc(chatRef);
 
-    window.openDialer = () => {
-      const phone = document.getElementById("phoneInput").value.trim();
-      if (!phone) return log("أدخل رقماً أولاً.");
-      window.location.href = `tel:${encodeURIComponent(phone)}`;
-      log("محاولة فتح شاشة الاتصال للرقم: " + phone);
-    };
+        const myDetails = {
+          displayName: currentUserProfile?.displayName || currentUser.displayName || currentUser.email.split("@")[0],
+          email: currentUser.email || "",
+          phone: currentUserProfile?.phone || ""
+        };
+        const peerDetails = {
+          displayName: peer.displayName || peer.email.split("@")[0],
+          email: peer.email || "",
+          phone: peer.phone || ""
+        };
+
+        if (!snap.exists()) {
+          await setDoc(chatRef, {
+            participants: [currentUser.uid, peer.uid],
+            participantDetails: {
+              [currentUser.uid]: myDetails,
+              [peer.uid]: peerDetails
+            },
+            lastMessage: "",
+            lastSenderId: "",
+            updatedAt: serverTimestamp()
+          });
+        }
+
+        $("new-chat-modal").classList.add("hidden");
+        $("peer-email-input").value = "";
+
+        openChat({
+          id: chatId,
+          participants: [currentUser.uid, peer.uid],
+          participantDetails: {
+            [currentUser.uid]: myDetails,
+            [peer.uid]: peerDetails
+          }
+        });
+      } catch (err) {
+        console.error("Create chat error:", err);
+        showToast("تعذر إنشاء المحادثة. تحقق من قواعد Firestore.", true);
+      }
+    }
+
+    $("btn-fab-new-chat").addEventListener("click", () => {
+      $("new-chat-modal").classList.remove("hidden");
+      loadRegisteredUsers();
+    });
+    $("btn-close-new-chat").addEventListener("click", () => $("new-chat-modal").classList.add("hidden"));
+    $("btn-refresh-users").addEventListener("click", loadRegisteredUsers);
+
+    $("start-chat-email-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("peer-email-input").value.trim().toLowerCase();
+      if (!email) return;
+      if (email === currentUser.email?.toLowerCase()) {
+        return showToast("لا يمكنك بدء محادثة مع نفسك.", true);
+      }
+
+      const btn = $("btn-find-user");
+      btn.disabled = true;
+      try {
+        const q = query(collection(db, "users"), where("email", "==", email));
+        const snap = await getDocs(q);
+        if (snap.empty) {
+          showToast("لم يتم العثور على مستخدم مسجّل بهذا البريد.", true);
+          return;
+        }
+        const peer = snap.docs[0].data();
+        await createOrOpenChatWithPeer(peer);
+      } catch (err) {
+        console.error("Search by email error:", err);
+        showToast("حدث خطأ أثناء البحث عن المستخدم.", true);
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // ======================================================
+    // 7. ACTIVE CHAT & REAL-TIME MESSAGES
+    // ======================================================
+    function openChat(chat) {
+      activeChatId = chat.id;
+      activePeer = getPeerInfo(chat);
+
+      $("conv-name").textContent = activePeer.displayName;
+      $("conv-subtitle").textContent = activePeer.email || "متصل عبر السحابة";
+      const avatar = $("conv-avatar");
+      avatar.textContent = (activePeer.displayName || "؟").charAt(0).toUpperCase();
+      avatar.style.backgroundColor = getAvatarColor(activePeer.uid || activePeer.email);
+
+      conversationView.classList.remove("translate-x-full");
+      subscribeToMessages(chat.id);
+    }
+
+    function closeChat() {
+      if (unsubscribeMessages) {
+        unsubscribeMessages();
+        unsubscribeMessages = null;
+      }
+      activeChatId = null;
+      activePeer = null;
+      conversationView.classList.add("translate-x-full");
+    }
+
+    $("btn-back").addEventListener("click", closeChat);
+
+    $("btn-call-peer").addEventListener("click", () => {
+      if (activePeer?.phone) {
+        window.location.href = `tel:${encodeURIComponent(activePeer.phone)}`;
+      } else {
+        showToast("لا يوجد رقم هاتف محفوظ لهذا المستخدم.");
+      }
+    });
+
+    function subscribeToMessages(chatId) {
+      if (unsubscribeMessages) unsubscribeMessages();
+      const container = $("messages-container");
+      container.innerHTML = `<div class="m-auto text-xs text-wa-muted">جارٍ تحميل الرسائل...</div>`;
+
+      const messagesRef = collection(db, "chats", chatId, "messages");
+      const q = query(messagesRef, orderBy("createdAt", "asc"));
+
+      unsubscribeMessages = onSnapshot(q, (snapshot) => {
+        if (snapshot.empty) {
+          container.innerHTML = `
+            <div class="m-auto text-center px-6 py-4 bg-wa-panel/80 rounded-2xl border border-wa-border/60">
+              <i class="fa-regular fa-paper-plane text-wa-accent text-xl mb-2"></i>
+              <p class="text-xs text-wa-text font-medium">لا توجد رسائل بعد</p>
+              <p class="text-[11px] text-wa-muted mt-1">أرسل أول رسالة لبدء المحادثة الفورية</p>
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = snapshot.docs.map((docSnap) => {
+          const msg = docSnap.data();
+          const isMine = msg.senderId === currentUser.uid;
+          const timeText = formatTime(msg.createdAt) || "الآن";
+
+          // RTL: self-start = right side, self-end = left side
+          if (isMine) {
+            return `
+              <div class="self-start max-w-[82%] bg-wa-outgoing text-wa-text px-3 py-2 bubble-out shadow-sm">
+                <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
+                <div class="flex items-center justify-end gap-1 mt-1">
+                  <span class="text-[10px] text-wa-text/75">${escapeHtml(timeText)}</span>
+                  <i class="fa-solid fa-check-double text-[10px] text-wa-read"></i>
+                </div>
+              </div>
+            `;
+          } else {
+            return `
+              <div class="self-end max-w-[82%] bg-wa-incoming text-wa-text px-3 py-2 bubble-in shadow-sm">
+                <p class="text-sm leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
+                <div class="flex items-center justify-end mt-1">
+                  <span class="text-[10px] text-wa-muted">${escapeHtml(timeText)}</span>
+                </div>
+              </div>
+            `;
+          }
+        }).join("");
+
+        container.scrollTop = container.scrollHeight;
+      }, (err) => {
+        console.error("Messages listener error:", err);
+        container.innerHTML = `<div class="m-auto text-xs text-red-300">تعذر تحميل الرسائل.</div>`;
+      });
+    }
+
+    async function sendMessage() {
+      const input = $("message-input");
+      const text = input.value.trim();
+      if (!text || !activeChatId || !currentUser) return;
+
+      const sendBtn = $("btn-send");
+      sendBtn.disabled = true;
+      input.value = "";
+
+      try {
+        const msgRef = collection(db, "chats", activeChatId, "messages");
+        await addDoc(msgRef, {
+          text,
+          senderId: currentUser.uid,
+          createdAt: serverTimestamp()
+        });
+
+        await updateDoc(doc(db, "chats", activeChatId), {
+          lastMessage: text,
+          lastSenderId: currentUser.uid,
+          updatedAt: serverTimestamp()
+        });
+      } catch (err) {
+        console.error("Send message error:", err);
+        input.value = text;
+        showToast("تعذر إرسال الرسالة. تحقق من الاتصال.", true);
+      } finally {
+        sendBtn.disabled = false;
+        input.focus();
+      }
+    }
+
+    $("btn-send").addEventListener("click", sendMessage);
+    $("message-input").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    // ======================================================
+    // 8. BOOTSTRAP & AUTH STATE OBSERVER
+    // ======================================================
+    if (!isConfigReady) {
+      $("firebase-config-warning").classList.remove("hidden");
+    }
+
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        loadingView.classList.add("hidden");
+
+        if (user) {
+          currentUser = user;
+          authView.classList.add("hidden");
+          chatListView.classList.remove("hidden");
+
+          // Fetch or initialize user profile
+          try {
+            const userSnap = await getDoc(doc(db, "users", user.uid));
+            currentUserProfile = userSnap.exists() ? userSnap.data() : {
+              uid: user.uid,
+              displayName: user.displayName || user.email?.split("@")[0] || "مستخدم",
+              email: user.email || ""
+            };
+          } catch {
+            currentUserProfile = {
+              uid: user.uid,
+              displayName: user.displayName || user.email?.split("@")[0] || "مستخدم",
+              email: user.email || ""
+            };
+          }
+
+          $("current-user-subtitle").textContent = currentUserProfile.displayName || user.email;
+          subscribeToChats(user.uid);
+        } else {
+          currentUser = null;
+          currentUserProfile = null;
+          chatListView.classList.add("hidden");
+          conversationView.classList.add("translate-x-full");
+          authView.classList.remove("hidden");
+        }
+      });
+    } else {
+      loadingView.classList.add("hidden");
+      authView.classList.remove("hidden");
+      showAuthError("تعذر تهيئة Firebase. تأكد من الاتصال بالإنترنت وإعدادات المشروع.");
+    }
   </script>
 </body>
 </html>
