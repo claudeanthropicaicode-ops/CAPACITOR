@@ -1,1 +1,134 @@
-<h1>Hello Capacitor</h1>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>اختبار إشعارات ومنبهات Capacitor</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 16px; background: #111827; color: #f9fafb; }
+    .card { background: #1f2937; padding: 14px; border-radius: 10px; margin-bottom: 12px; }
+    button, input { width: 100%; padding: 10px; margin-top: 8px; border-radius: 8px; border: none; font-size: 15px; box-sizing: border-box; }
+    button { background: #2563eb; color: #fff; cursor: pointer; }
+    button.sec { background: #374151; }
+    pre { background: #030712; padding: 10px; border-radius: 8px; white-space: pre-wrap; font-size: 13px; max-height: 220px; overflow: auto; }
+  </style>
+</head>
+<body>
+  <h2>لوحة اختبار Capacitor</h2>
+
+  <div class="card">
+    <h3>الإشعارات والمنبهات</h3>
+    <button onclick="requestNotifPerm()">1. طلب إذن الإشعارات</button>
+    <button onclick="sendInstantNotif()">2. إرسال إشعار فوري</button>
+    <input id="alarmSeconds" type="number" value="10" min="1" placeholder="عدد الثواني للمنبه" />
+    <button onclick="scheduleAlarm()">3. جدولة منبه بعد ثوانٍ</button>
+  </div>
+
+  <div class="card">
+    <h3>جهات الاتصال والمكالمات</h3>
+    <button class="sec" onclick="loadContacts()">4. جلب جهات الاتصال</button>
+    <input id="phoneInput" type="tel" value="+963900000000" placeholder="أدخل رقم الهاتف" />
+    <button class="sec" onclick="openDialer()">5. فتح شاشة الاتصال بالرقم</button>
+  </div>
+
+  <div class="card">
+    <h3>سجل النتائج</h3>
+    <pre id="log">جاهز للاختبار...</pre>
+  </div>
+
+  <script type="module">
+    const logEl = document.getElementById("log");
+    const log = (msg) => {
+      logEl.textContent = `[${new Date().toLocaleTimeString()}] ${msg}\n` + logEl.textContent;
+    };
+
+    const getCapacitor = () => window.Capacitor;
+    const getLocalNotifications = () => getCapacitor()?.Plugins?.LocalNotifications;
+    const getContacts = () => getCapacitor()?.Plugins?.Contacts;
+
+    if (getLocalNotifications()) {
+      getLocalNotifications().addListener("localNotificationReceived", (n) => {
+        log("تم استلام إشعار: " + JSON.stringify(n));
+      });
+      getLocalNotifications().addListener("localNotificationActionPerformed", (act) => {
+        log("تم الضغط على الإشعار: " + JSON.stringify(act));
+      });
+    }
+
+    window.requestNotifPerm = async () => {
+      try {
+        const LN = getLocalNotifications();
+        if (!LN) return log("إضافة LocalNotifications غير متاحة في هذه البيئة.");
+        const res = await LN.requestPermissions();
+        log("حالة إذن الإشعارات: " + JSON.stringify(res));
+      } catch (e) {
+        log("خطأ في طلب إذن الإشعارات: " + e.message);
+      }
+    };
+
+    window.sendInstantNotif = async () => {
+      try {
+        const LN = getLocalNotifications();
+        if (!LN) return log("إضافة LocalNotifications غير متاحة.");
+        await LN.schedule({
+          notifications: [{
+            id: Math.floor(Math.random() * 100000),
+            title: "إشعار فوري من Capacitor",
+            body: "تم إرسال الإشعار بنجاح أثناء الاختبار.",
+            schedule: { at: new Date(Date.now() + 1000) }
+          }]
+        });
+        log("تم جدولة إشعار فوري خلال ثانية واحدة.");
+      } catch (e) {
+        log("خطأ في إرسال الإشعار: " + e.message);
+      }
+    };
+
+    window.scheduleAlarm = async () => {
+      try {
+        const LN = getLocalNotifications();
+        if (!LN) return log("إضافة LocalNotifications غير متاحة.");
+        const secs = Math.max(1, Number(document.getElementById("alarmSeconds").value || 10));
+        const target = new Date(Date.now() + secs * 1000);
+        await LN.schedule({
+          notifications: [{
+            id: Math.floor(Math.random() * 100000),
+            title: "منبه Capacitor",
+            body: `حان وقت المنبه المجدول بعد ${secs} ثانية.`,
+            schedule: { at: target, allowWhileIdle: true }
+          }]
+        });
+        log(`تم ضبط منبه للساعة ${target.toLocaleTimeString()}`);
+      } catch (e) {
+        log("خطأ في جدولة المنبه: " + e.message);
+      }
+    };
+
+    window.loadContacts = async () => {
+      try {
+        const Contacts = getContacts();
+        if (!Contacts) return log("إضافة Contacts غير متاحة.");
+        const perm = await Contacts.requestPermissions();
+        if (perm.contacts !== "granted") return log("لم يتم منح إذن جهات الاتصال.");
+        const result = await Contacts.getContacts({
+          projection: { name: true, phones: true }
+        });
+        const list = (result.contacts || []).slice(0, 10).map((c) => ({
+          name: c.name?.display || "بدون اسم",
+          phone: c.phones?.[0]?.number || "بدون رقم"
+        }));
+        log("أول جهات الاتصال: " + JSON.stringify(list, null, 2));
+      } catch (e) {
+        log("خطأ في جلب جهات الاتصال: " + e.message);
+      }
+    };
+
+    window.openDialer = () => {
+      const phone = document.getElementById("phoneInput").value.trim();
+      if (!phone) return log("أدخل رقماً أولاً.");
+      window.location.href = `tel:${encodeURIComponent(phone)}`;
+      log("محاولة فتح شاشة الاتصال للرقم: " + phone);
+    };
+  </script>
+</body>
+</html>
